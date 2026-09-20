@@ -6,6 +6,16 @@ import Link from 'next/link';
 import { Award, Trophy, Eye, ExternalLink, Calendar } from 'lucide-react';
 import CertificateButton from '@/components/CertificateButton';
 
+function formatDate(dateInput) {
+  if (!dateInput) return '';
+  const d = new Date(dateInput);
+  if (isNaN(d.getTime())) return '';
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
 export const revalidate = 0;
 
 export const metadata = {
@@ -68,8 +78,8 @@ export default async function MySubmissionsPage() {
                 </p>
                 
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginTop: '16px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Calendar size={14} /> Submitted on: {new Date(sub.createdAt).toLocaleDateString()}
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }} suppressHydrationWarning>
+                    <Calendar size={14} /> Submitted on: {formatDate(sub.createdAt)}
                   </span>
                   <a 
                     href={sub.projectLink} 

@@ -4,6 +4,16 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Clock, Trophy, Calendar, Users } from 'lucide-react';
 
+function formatDate(dateInput) {
+  if (!dateInput) return '';
+  const d = new Date(dateInput);
+  if (isNaN(d.getTime())) return '';
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
 export default function ChallengeCard({ competition }) {
   const [timeLeft, setTimeLeft] = useState('');
   const [isExpired, setIsExpired] = useState(false);
@@ -88,8 +98,8 @@ export default function ChallengeCard({ competition }) {
         </p>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid var(--border-trans)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
-            <Calendar size={14} /> Ends: {new Date(competition.endDate).toLocaleDateString()}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-muted)' }} suppressHydrationWarning>
+            <Calendar size={14} /> Ends: {formatDate(competition.endDate)}
           </div>
           <Link href={`/innotechxperience/${competition.id}`} className="btn-primary" style={{ padding: '8px 16px', fontSize: '12px' }}>
             {buttonText}

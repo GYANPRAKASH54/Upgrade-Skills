@@ -6,6 +6,16 @@ import { Clock, Calendar, CheckSquare, Award, ExternalLink, Trophy } from 'lucid
 import SubmitProjectForm from './SubmitProjectForm';
 import styles from '../Competitions.module.css';
 
+function formatDate(dateInput) {
+  if (!dateInput) return '';
+  const d = new Date(dateInput);
+  if (isNaN(d.getTime())) return '';
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
 export const revalidate = 0;
 
 export async function generateMetadata({ params }) {
@@ -150,14 +160,14 @@ export default async function CompetitionDetailPage({ params }) {
                 <Calendar size={18} style={{ color: 'var(--accent)' }} />
                 <div>
                   <div style={{ fontWeight: '700' }}>Starts</div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{new Date(competition.startDate).toLocaleDateString()}</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }} suppressHydrationWarning>{formatDate(competition.startDate)}</div>
                 </div>
               </div>
               <div style={{ display: 'flex', justifyItems: 'center', alignItems: 'center', gap: '10px' }}>
                 <Clock size={18} style={{ color: 'var(--primary)' }} />
                 <div>
                   <div style={{ fontWeight: '700' }}>Ends</div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{new Date(competition.endDate).toLocaleDateString()}</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }} suppressHydrationWarning>{formatDate(competition.endDate)}</div>
                 </div>
               </div>
               <div style={{ display: 'flex', justifyItems: 'center', alignItems: 'center', gap: '10px', borderTop: '1px solid var(--border-trans)', paddingTop: '12px' }}>

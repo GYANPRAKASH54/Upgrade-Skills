@@ -5,8 +5,8 @@ import { rateLimit } from './lib/redis';
 export async function middleware(req) {
   const hostname = req.nextUrl.hostname;
 
-  // Redirect Vercel domains to the custom domain (upgradeskills.co.in)
-  if (hostname.endsWith('.vercel.app')) {
+  // Redirect Vercel domains and www subdomain to the canonical domain (upgradeskills.co.in)
+  if (hostname.endsWith('.vercel.app') || hostname === 'www.upgradeskills.co.in') {
     return NextResponse.redirect(
       `https://upgradeskills.co.in${req.nextUrl.pathname}${req.nextUrl.search}`,
       301
