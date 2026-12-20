@@ -133,6 +133,16 @@ export default function Footer() {
             <h4 className={styles.title}>InnoTechXperience</h4>
             <ul className={styles.links}>
               <li>
+                <Link href="/competitions/frame-the-fashion-2027" className={styles.link}>
+                  Frame the Fashion 2027
+                </Link>
+              </li>
+              <li>
+                <Link href="/competitions/frame-the-fashion-2027/results" className={styles.link}>
+                  FTF 2027 Results
+                </Link>
+              </li>
+              <li>
                 <Link href="/innotechxperience" className={styles.link}>
                   Active Challenges
                 </Link>

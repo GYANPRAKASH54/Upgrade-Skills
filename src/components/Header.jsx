@@ -127,6 +127,13 @@ export default function Header() {
           >
             InnoTechXperience
           </Link>
+          <Link 
+            href="/competitions/frame-the-fashion-2027" 
+            className={`${styles.navLink} ${pathname.startsWith('/competitions/frame-the-fashion-2027') ? styles.navLinkActive : ''}`}
+            style={{ color: '#8b6d2e', fontWeight: 700 }}
+          >
+            Frame the Fashion 2027
+          </Link>
         </nav>
         {/* Actions */}
         <div className={styles.actions}>
@@ -246,13 +253,33 @@ export default function Header() {
                     My Learning
                   </Link>
                   {session.user.role === 'ADMIN' && (
+                    <>
+                      <Link 
+                        href="/admin" 
+                        onClick={() => setShowUserMenu(false)}
+                        className={`${styles.userDropdownLink} ${pathname === '/admin' ? styles.activeDropdownLink : ''}`}
+                      >
+                        <LayoutDashboard size={16} />
+                        Admin Dashboard
+                      </Link>
+                      <Link 
+                        href="/admin/competitions/frame-the-fashion-2027" 
+                        onClick={() => setShowUserMenu(false)}
+                        className={`${styles.userDropdownLink} ${isActive('/admin/competitions/frame-the-fashion-2027') ? styles.activeDropdownLink : ''}`}
+                      >
+                        <Award size={16} />
+                        FTF 2027 Admin
+                      </Link>
+                    </>
+                  )}
+                  {(session.user.role === 'JURY' || session.user.role === 'ADMIN') && (
                     <Link 
-                      href="/admin" 
+                      href="/jury/competitions/frame-the-fashion-2027" 
                       onClick={() => setShowUserMenu(false)}
-                      className={`${styles.userDropdownLink} ${isActive('/admin') ? styles.activeDropdownLink : ''}`}
+                      className={`${styles.userDropdownLink} ${isActive('/jury/competitions/frame-the-fashion-2027') ? styles.activeDropdownLink : ''}`}
                     >
-                      <LayoutDashboard size={16} />
-                      Admin Dashboard
+                      <Award size={16} />
+                      Jury Portal
                     </Link>
                   )}
                   {(session.user.role === 'INSTRUCTOR' || session.user.role === 'ADMIN') && (
@@ -265,6 +292,14 @@ export default function Header() {
                       Instructor Panel
                     </Link>
                   )}
+                  <Link 
+                    href="/dashboard/competitions/frame-the-fashion-2027" 
+                    onClick={() => setShowUserMenu(false)}
+                    className={`${styles.userDropdownLink} ${isActive('/dashboard/competitions/frame-the-fashion-2027') ? styles.activeDropdownLink : ''}`}
+                  >
+                    <Award size={16} />
+                    FTF 2027 Dashboard
+                  </Link>
                   <Link 
                     href="/innotechxperience/my-submissions" 
                     onClick={() => setShowUserMenu(false)}

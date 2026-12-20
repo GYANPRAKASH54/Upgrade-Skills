@@ -3,12 +3,30 @@ import crypto from 'crypto';
 import { prisma } from '@/lib/db';
 import { sendEmail } from '@/lib/email';
 import { createAuditLog } from '@/lib/audit';
+import { finalizeCompetitionPaymentPaid } from '@/lib/ftf/payments';
+import { sendPaymentFailureEmail } from '@/lib/ftf/notifications';
+
+function verifyWebhookSignature(bodyText, signature, secret) {
+  const expected = crypto.createHmac('sha256', secret).update(bodyText).digest('hex');
+  const bufA = Buffer.from(String(expected), 'utf8');
+  const bufB = Buffer.from(String(signature), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 export async function POST(request) {
   try {
     const bodyText = await request.text();
     const signature = request.headers.get('x-razorpay-signature');
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || 'upgradeskills_webhook_secret';
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+
+    if (!secret) {
+      await createAuditLog({
+        action: 'WEBHOOK_SECRET_MISSING',
+        details: { message: 'RAZORPAY_WEBHOOK_SECRET environment variable is not configured' },
+      });
+      return NextResponse.json({ error: 'Webhook verification secret is not configured.' }, { status: 503 });
+    }
 
     if (!signature) {
       await createAuditLog({
@@ -18,28 +36,131 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Signature is missing' }, { status: 400 });
     }
 
-    const expectedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(bodyText)
-      .digest('hex');
-
-    if (expectedSignature !== signature) {
+    if (!verifyWebhookSignature(bodyText, signature, secret)) {
       await createAuditLog({
         action: 'WEBHOOK_SIGNATURE_INVALID',
-        details: { signature, expectedSignature }
+        details: { message: 'Invalid x-razorpay-signature header received' }
       });
       return NextResponse.json({ error: 'Signature is invalid' }, { status: 400 });
     }
 
     const payload = JSON.parse(bodyText);
     const event = payload.event;
+    const paymentEntity = payload.payload?.payment?.entity;
+    const orderEntity = payload.payload?.order?.entity;
+    const refundEntity = payload.payload?.refund?.entity;
+    const notes = paymentEntity?.notes || orderEntity?.notes || {};
 
-    // Handle payment.captured or order.paid
+    // Route Frame the Fashion 2027 / Competition Package webhooks with strict idempotency
+    if (notes?.type === 'COMPETITION_PACKAGE' || event === 'refund.processed') {
+      const payloadHash = crypto.createHash('sha256').update(bodyText).digest('hex');
+      const headerEventId = request.headers.get('x-razorpay-event-id');
+      const eventId =
+        headerEventId ||
+        `evt_${event}_${paymentEntity?.id || orderEntity?.id || refundEntity?.id || payloadHash.slice(0, 16)}`;
+
+      // Atomic idempotency check
+      try {
+        await prisma.competitionWebhookEvent.create({
+          data: {
+            eventId,
+            eventType: event,
+            razorpayOrderId: paymentEntity?.order_id || orderEntity?.id || null,
+            razorpayPaymentId: paymentEntity?.id || refundEntity?.payment_id || null,
+            payloadHash,
+            processed: true,
+          },
+        });
+      } catch (err) {
+        if (err?.code === 'P2002') {
+          return NextResponse.json({ status: 'duplicate', message: 'Webhook event already processed.' });
+        }
+        throw err;
+      }
+
+      if (event === 'payment.captured' || event === 'order.paid') {
+        const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
+        const razorpayPaymentId = paymentEntity?.id || null;
+        if (!razorpayOrderId) {
+          return NextResponse.json({ status: 'ignored', message: 'Missing order ID.' });
+        }
+        const result = await finalizeCompetitionPaymentPaid({
+          razorpayOrderId,
+          razorpayPaymentId,
+          verifiedSource: 'RAZORPAY_WEBHOOK',
+          rawMeta: { event, eventId, amount: paymentEntity?.amount, method: paymentEntity?.method },
+        });
+        return NextResponse.json({ status: result.status, eventId });
+      }
+
+      if (event === 'payment.failed') {
+        const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
+        if (razorpayOrderId) {
+          const paymentRow = await prisma.competitionPayment.findUnique({
+            where: { razorpayOrderId },
+            include: { registration: true },
+          });
+          if (paymentRow && paymentRow.paymentStatus !== 'PAID') {
+            const reason = paymentEntity?.error_description || paymentEntity?.error_reason || 'Payment failed';
+            const updatedPay = await prisma.competitionPayment.update({
+              where: { id: paymentRow.id },
+              data: {
+                razorpayPaymentId: paymentEntity?.id || paymentRow.razorpayPaymentId,
+                paymentStatus: 'FAILED',
+                failureReason: String(reason).slice(0, 300),
+              },
+            });
+            await prisma.competitionRegistration.update({
+              where: { id: paymentRow.registrationId },
+              data: { paymentStatus: 'FAILED' },
+            });
+            const comp = await prisma.competition.findUnique({
+              where: { id: paymentRow.registration.competitionId },
+            });
+            if (comp) {
+              sendPaymentFailureEmail({
+                registration: paymentRow.registration,
+                payment: updatedPay,
+                competition: comp,
+                reason,
+              }).catch(() => {});
+            }
+          }
+        }
+        return NextResponse.json({ status: 'recorded_failure', eventId });
+      }
+
+      if (event === 'refund.processed' && refundEntity?.payment_id) {
+        const paymentRow = await prisma.competitionPayment.findUnique({
+          where: { razorpayPaymentId: refundEntity.payment_id },
+        });
+        if (paymentRow) {
+          await prisma.competitionPayment.update({
+            where: { id: paymentRow.id },
+            data: {
+              paymentStatus: 'REFUNDED',
+              refundId: refundEntity.id,
+              refundAmount: Math.round((refundEntity.amount || 0) / 100),
+              refundedAt: new Date(),
+            },
+          });
+          await prisma.competitionRegistration.update({
+            where: { id: paymentRow.registrationId },
+            data: { paymentStatus: 'REFUNDED' },
+          });
+          await createAuditLog({
+            action: 'FTF_WEBHOOK_REFUND_PROCESSED',
+            details: { refundId: refundEntity.id, paymentId: refundEntity.payment_id },
+          });
+        }
+        return NextResponse.json({ status: 'refund_processed', eventId });
+      }
+
+      return NextResponse.json({ status: 'ignored', message: `Competition event '${event}' ignored.` });
+    }
+
+    // Existing course payment webhook handling (preserved verbatim)
     if (event === 'payment.captured' || event === 'order.paid') {
-      const paymentEntity = payload.payload?.payment?.entity;
-      const orderEntity = payload.payload?.order?.entity;
-      
-      const notes = paymentEntity?.notes || orderEntity?.notes;
       if (!notes || !notes.courseId || !notes.studentId) {
         // Ignored if this is not a course purchase (e.g. legacy/manual link payment)
         console.log('[RAZORPAY WEBHOOK] Payment captured without integration notes:', paymentEntity?.id);

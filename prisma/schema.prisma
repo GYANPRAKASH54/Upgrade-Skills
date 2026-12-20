@@ -18,10 +18,13 @@ model User {
   createdAt    DateTime      @default(now())
   
   // Relations
-  courses      Course[]      @relation("InstructorCourses")
-  enrollments  Enrollment[]
-  submissions  Submission[]
-  questions    Question[]
+  courses                  Course[]                  @relation("InstructorCourses")
+  enrollments              Enrollment[]
+  submissions              Submission[]
+  questions                Question[]
+  competitionRegistrations CompetitionRegistration[]
+  competitionJudgings      CompetitionJudging[]      @relation("JudgeScores")
+  competitionAnnouncements CompetitionAnnouncement[]
 }
 
 model Course {
@@ -117,17 +120,334 @@ model Progress {
 }
 
 model Competition {
-  id          String       @id @default(uuid())
-  title       String
-  description String
-  image       String
-  rules       String
-  startDate   DateTime
-  endDate     DateTime
-  status      String       @default("REGISTRATIONS_OPEN") // REGISTRATIONS_OPEN, REGISTRATIONS_CLOSED, RESULT
-  
+  id                    String    @id @default(uuid())
+  title                 String
+  description           String
+  image                 String
+  rules                 String
+  startDate             DateTime
+  endDate               DateTime
+  status                String    @default("REGISTRATIONS_OPEN") // REGISTRATIONS_OPEN, REGISTRATIONS_CLOSED, EVALUATION, RESULT
+
+  // Extended Frame the Fashion / National Competition fields (all optional/defaulted for InnoTechXperience compatibility)
+  slug                  String?   @unique
+  tagline               String?
+  organizer             String?   @default("UpGradeSkills")
+  eventType             String?
+  bannerImage           String?
+  isFlagship            Boolean   @default(false)
+  registrationStartDate DateTime?
+  registrationEndDate   DateTime?
+  submissionDeadline    DateTime?
+  evaluationStartDate   DateTime?
+  evaluationEndDate     DateTime?
+  resultDate            DateTime?
+  certificateDate       DateTime?
+  trophyDispatchDate    DateTime?
+  packagePrice          Int       @default(499)
+  packageTaxIncluded    Boolean   @default(true)
+  maxSubmissions        Int       @default(3)
+  minAge                Int       @default(16)
+  resultsPublished      Boolean   @default(false)
+  resultsApprovedBy     String?
+  resultsApprovedAt     DateTime?
+  contactEmail          String?   @default("competitions@upgradeskills.co.in")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @default(now()) @updatedAt
+
   // Relations
-  submissions Submission[]
+  submissions   Submission[]
+  registrations CompetitionRegistration[]
+  announcements CompetitionAnnouncement[]
+  awards        CompetitionAward[]
+  certificates  CompetitionCertificate[]
+  trophyOrders  CompetitionTrophyOrder[]
+}
+
+model CompetitionSequence {
+  key       String   @id
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model CompetitionRegistration {
+  id                      String   @id @default(uuid())
+  registrationNumber      String   @unique // e.g. UGS-FTF-2027-000001
+  anonymousCode           String   @unique // e.g. FTF27-E-A1B2C3 for blind judging
+  competitionId           String
+  competition             Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  userId                  String
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fullName                String
+  email                   String
+  phone                   String
+  dateOfBirth             DateTime
+  isMinor                 Boolean  @default(false)
+  parentGuardianName      String?
+  parentGuardianPhone     String?
+  parentGuardianEmail     String?
+  parentalConsentAccepted Boolean  @default(false)
+  college                 String?
+  city                    String
+  state                   String
+  category                String   // FASHION_EDITORIAL, STREET_STYLE, CONCEPTUAL_FASHION, FASHION_PRODUCT
+  instagramHandle         String?
+  packageType             String   @default("FREE") // FREE, RECOGNITION_499
+  registrationStatus      String   @default("REGISTERED") // REGISTERED, CONFIRMED, WITHDRAWN, DISQUALIFIED
+  paymentStatus           String   @default("NOT_REQUIRED") // NOT_REQUIRED, PENDING, PAID, FAILED, REFUNDED, PARTIALLY_REFUNDED
+
+  // Explicit legal consents
+  termsAccepted           Boolean  @default(false)
+  privacyConsent          Boolean  @default(false)
+  marketingConsent        Boolean  @default(false)
+  photoPublicationConsent Boolean  @default(false)
+  refundPolicyAccepted    Boolean  @default(false)
+
+  // Admin override to reopen submissions after deadline
+  submissionReopened      Boolean  @default(false)
+
+  // Optional delivery details (collected only when needed for trophy)
+  deliveryAddress         String?
+  deliveryPostalCode      String?
+
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  // Relations
+  submissions             CompetitionSubmission[]
+  payments                CompetitionPayment[]
+  awards                  CompetitionAward[]
+  certificates            CompetitionCertificate[]
+  trophyOrders            CompetitionTrophyOrder[]
+  notifications           CompetitionNotificationLog[]
+  dataRequests            CompetitionDataRequest[]
+
+  @@unique([competitionId, userId])
+  @@unique([competitionId, email])
+  @@index([competitionId, category])
+  @@index([competitionId, state])
+  @@index([competitionId, packageType])
+  @@index([competitionId, paymentStatus])
+}
+
+model CompetitionSubmission {
+  id                   String   @id @default(uuid())
+  registrationId       String
+  registration         CompetitionRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  competitionId        String
+  category             String
+  imageUrl             String
+  imageStorageKey      String
+  originalFilename     String?
+  mimeType             String
+  fileSizeBytes        Int
+  width                Int?
+  height               Int?
+  title                String
+  description          String
+  cameraDetails        String
+  aiDisclosure         String   // NONE, MINOR_RETOUCH, HEAVY_EDIT, AI_ASSISTED, AI_GENERATED
+  aiDisclosureNote     String?
+  originalityConfirmed Boolean  @default(false)
+  submissionStatus     String   @default("SUBMITTED") // SUBMITTED, APPROVED, REJECTED
+  rejectionReason      String?
+  reviewedBy           String?
+  reviewedAt           DateTime?
+  averageScore         Float?
+  judgingCount         Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  judgings             CompetitionJudging[]
+  awards               CompetitionAward[]
+
+  @@index([registrationId])
+  @@index([competitionId, category, submissionStatus])
+}
+
+model CompetitionPayment {
+  id                String   @id @default(uuid())
+  registrationId    String
+  registration      CompetitionRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  amount            Int      // INR rupees
+  amountPaise       Int      // INR paise
+  currency          String   @default("INR")
+  taxTreatment      String   @default("INCLUSIVE_OF_APPLICABLE_TAXES")
+  razorpayOrderId   String   @unique
+  razorpayPaymentId String?  @unique
+  razorpaySignature String?
+  paymentStatus     String   @default("CREATED") // CREATED, PENDING, PAID, FAILED, REFUNDED
+  signatureVerified Boolean  @default(false)
+  receiptNumber     String   @unique
+  failureReason     String?
+  refundId          String?
+  refundAmount      Int?
+  refundReason      String?
+  refundedAt        DateTime?
+  paidAt            DateTime?
+  rawMeta           Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([registrationId])
+  @@index([paymentStatus])
+}
+
+model CompetitionWebhookEvent {
+  id                String   @id @default(uuid())
+  eventId           String   @unique
+  eventType         String
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  processed         Boolean  @default(true)
+  payloadHash       String
+  receivedAt        DateTime @default(now())
+}
+
+model CompetitionJudging {
+  id                String   @id @default(uuid())
+  submissionId      String
+  submission        CompetitionSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  judgeId           String
+  judge             User     @relation("JudgeScores", fields: [judgeId], references: [id], onDelete: Cascade)
+  creativityScore   Float    // 0-25
+  compositionScore  Float    // 0-20
+  lightingScore     Float    // 0-20
+  stylingScore      Float    // 0-20
+  storytellingScore Float    // 0-15
+  totalScore        Float    // 0-100 computed server-side
+  comments          String?
+  tieBreakNote      String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([submissionId, judgeId])
+  @@index([submissionId])
+  @@index([judgeId])
+}
+
+model CompetitionAward {
+  id             String   @id @default(uuid())
+  competitionId  String
+  competition    Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  registrationId String
+  registration   CompetitionRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  submissionId   String?
+  submission     CompetitionSubmission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  awardType      String   // CHAMPION, FIRST_RUNNER_UP, SECOND_RUNNER_UP, TOP_10_FINALIST
+  position       Int      // 1..10
+  awardTitle     String
+  certificateId  String?
+  trophyStatus   String   @default("NOT_INITIATED")
+  published      Boolean  @default(false)
+  approvedBy     String?
+  approvedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([competitionId, registrationId])
+  @@unique([competitionId, position])
+  @@index([competitionId, published])
+}
+
+model CompetitionCertificate {
+  id                String   @id @default(uuid())
+  competitionId     String
+  competition       Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  registrationId    String
+  registration      CompetitionRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  certificateNumber String   @unique
+  certificateType   String   // PARTICIPATION, CHAMPION, FIRST_RUNNER_UP, SECOND_RUNNER_UP, MERIT_FINALIST
+  recipientName     String
+  awardLabel        String?
+  category          String
+  pdfUrl            String
+  verificationCode  String   @unique
+  signatoryName     String   @default("Competition Director")
+  signatoryTitle    String   @default("Authorised Signatory, UpGradeSkills")
+  issuedAt          DateTime @default(now())
+  revoked           Boolean  @default(false)
+  revokedReason     String?
+
+  @@unique([registrationId, certificateType])
+  @@index([competitionId])
+}
+
+model CompetitionTrophyOrder {
+  id                  String   @id @default(uuid())
+  competitionId       String
+  competition         Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  registrationId      String
+  registration        CompetitionRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  trophyType          String   // PARTICIPATION_COMMEMORATIVE, WINNER_SPECIAL
+  participantName     String
+  personalizationText String?
+  deliveryAddress     String?
+  city                String?
+  state               String?
+  postalCode          String?
+  phone               String?
+  courierCompany      String?
+  trackingNumber      String?
+  orderStatus         String   @default("ADDRESS_PENDING") // ADDRESS_PENDING, PENDING_PRODUCTION, IN_PRODUCTION, PERSONALIZED, PACKAGED, DISPATCHED, DELIVERED, ON_HOLD
+  notes               String?
+  dispatchDate        DateTime?
+  deliveredDate       DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([registrationId, trophyType])
+  @@index([competitionId, orderStatus])
+}
+
+model CompetitionAnnouncement {
+  id            String   @id @default(uuid())
+  competitionId String
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  title         String
+  message       String
+  isPublished   Boolean  @default(true)
+  createdById   String?
+  createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([competitionId, isPublished])
+}
+
+model CompetitionNotificationLog {
+  id                String   @id @default(uuid())
+  competitionId     String
+  registrationId    String?
+  registration      CompetitionRegistration? @relation(fields: [registrationId], references: [id], onDelete: SetNull)
+  recipientEmail    String
+  notificationType  String
+  subject           String
+  dedupeKey         String?  @unique
+  status            String   // SENT, SIMULATED, FAILED
+  providerMessageId String?
+  errorMessage      String?
+  sentAt            DateTime @default(now())
+
+  @@index([competitionId, notificationType])
+  @@index([registrationId])
+}
+
+model CompetitionDataRequest {
+  id             String   @id @default(uuid())
+  registrationId String
+  registration   CompetitionRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  userId         String
+  requestType    String   // DATA_REMOVAL, PHOTO_REMOVAL, WITHDRAW_ENTRY
+  reason         String
+  status         String   @default("OPEN") // OPEN, IN_REVIEW, COMPLETED, DECLINED
+  adminNote      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([registrationId])
+  @@index([status])
 }
 
 model Submission {

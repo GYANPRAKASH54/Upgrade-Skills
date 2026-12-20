@@ -211,6 +211,49 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* 2.5 Flagship National Competition Promo Banner — Frame the Fashion 2027 */}
+      <section style={{ backgroundColor: '#0a0a0b', color: '#ffffff', borderTop: '1px solid #c5a059', borderBottom: '1px solid #c5a059', padding: '56px 0' }}>
+        <div className="container">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '36px', alignItems: 'center' }}>
+            <div>
+              <span style={{ display: 'inline-block', border: '1px solid #c5a059', color: '#e5d2a3', fontSize: '10px', fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', padding: '5px 12px', marginBottom: '16px' }}>
+                Flagship National Competition · Pan India
+              </span>
+              <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 'clamp(30px, 4vw, 46px)', fontWeight: 500, lineHeight: 1.08, color: '#ffffff', margin: '0 0 12px 0' }}>
+                Frame the Fashion <span style={{ color: '#c5a059', fontStyle: 'italic' }}>2027</span>
+              </h2>
+              <p style={{ color: '#e5d2a3', fontFamily: 'Georgia, serif', fontSize: '18px', margin: '0 0 10px 0' }}>
+                Your Lens. Your Vision. Your Fashion Story.
+              </p>
+              <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: '14.5px', lineHeight: 1.65, margin: '0 0 24px 0', maxWidth: '520px' }}>
+                Compete across Editorial, Street Style, Conceptual, and Product Fashion Photography. Free entry with blind jury evaluation, Top 3 Winners, Top 10 Finalists, and an optional ₹499 Certificate + Trophy Package.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                <Link
+                  href="/competitions/frame-the-fashion-2027/register"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '13px 24px', backgroundColor: '#c5a059', color: '#0a0a0b', fontSize: '12px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', textDecoration: 'none' }}
+                >
+                  Register for Free <ArrowRight size={15} />
+                </Link>
+                <Link
+                  href="/competitions/frame-the-fashion-2027"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '13px 24px', border: '1px solid rgba(255,255,255,0.45)', color: '#ffffff', fontSize: '12px', fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', textDecoration: 'none' }}
+                >
+                  Explore Competition
+                </Link>
+              </div>
+            </div>
+            <div style={{ border: '1px solid #c5a059', overflow: 'hidden', aspectRatio: '16 / 10', backgroundColor: '#141416' }}>
+              <img
+                src="/images/ftf2027/hero-editorial.jpg"
+                alt="Frame the Fashion 2027 Editorial Hero"
+                style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 22%', display: 'block' }}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 4. Featured Courses Section with Student Blob Illustration */}
       <section className={styles.section}>
         <div className="container">

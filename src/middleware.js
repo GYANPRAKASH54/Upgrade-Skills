@@ -57,7 +57,12 @@ export async function middleware(req) {
   }
 
   // 2. Route Authentication & Authorization Guards
-  const isProtectedPath = path.startsWith('/classroom') || path.startsWith('/instructor') || path.startsWith('/admin');
+  const isProtectedPath =
+    path.startsWith('/classroom') ||
+    path.startsWith('/instructor') ||
+    path.startsWith('/admin') ||
+    path.startsWith('/dashboard') ||
+    path.startsWith('/jury');
   
   let response;
   if (isProtectedPath) {
@@ -75,6 +80,8 @@ export async function middleware(req) {
       if (path.startsWith('/instructor') && token.role !== 'INSTRUCTOR' && token.role !== 'ADMIN') {
         response = NextResponse.redirect(new URL('/auth/signin?error=AccessDenied', req.url));
       } else if (path.startsWith('/admin') && token.role !== 'ADMIN') {
+        response = NextResponse.redirect(new URL('/auth/signin?error=AccessDenied', req.url));
+      } else if (path.startsWith('/jury') && token.role !== 'JURY' && token.role !== 'ADMIN') {
         response = NextResponse.redirect(new URL('/auth/signin?error=AccessDenied', req.url));
       } else {
         response = NextResponse.next();
@@ -97,7 +104,7 @@ export async function middleware(req) {
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.jsdelivr.net https://www.youtube.com https://s.ytimg.com https://www.googletagmanager.com; " +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
     "img-src 'self' data: https:; " +
-    "connect-src 'self' https://api.razorpay.com https://vitals.vercel-insights.com https://*.youtube.com https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; " +
+    "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://api.cloudinary.com https://vitals.vercel-insights.com https://*.youtube.com https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; " +
     "font-src 'self' data: https://fonts.gstatic.com; " +
     "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.youtube.com https://www.youtube-nocookie.com; " +
     "object-src 'none';"
